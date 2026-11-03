@@ -15,11 +15,12 @@ import { useRouter } from 'next/router'
 interface FieldReportLayoutProps {
     publishedDate: Date,
     title: string,
+    videoUrl?: string,
     body: any,
     siteUrl?: string
 }
 
-const FieldReportLayout: React.FC<FieldReportLayoutProps> = ({ publishedDate, title, body, siteUrl }) => {
+const FieldReportLayout: React.FC<FieldReportLayoutProps> = ({ publishedDate, title, videoUrl, body, siteUrl }) => {
 
     const router = useRouter()
 
@@ -32,6 +33,17 @@ const FieldReportLayout: React.FC<FieldReportLayoutProps> = ({ publishedDate, ti
                     </Text>
                 </div>
                 <div className={styles['field-report-layout__content']}>
+                    {videoUrl && (
+                        <video
+                            className={styles['field-report-layout__video']}
+                            src={videoUrl}
+                            controls
+                            playsInline
+                            preload="metadata"
+                        >
+                            Your browser does not support embedded videos.
+                        </video>
+                    )}
                     <TinaMarkdown content={body} />
                 </div>
                 <Button border otherClassNames={styles['field-report-layout__share-button']}>

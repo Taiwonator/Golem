@@ -32,6 +32,7 @@ const FieldReport: NextPage = (props: any) => {
           siteUrl={props.siteUrl}
           title={fieldReport.title}
           publishedDate={fieldReport.publishedDate}
+          videoUrl={fieldReport.videoUrl}
           body={fieldReport.body}
         />
       </Content>

@@ -124,6 +124,12 @@ export default defineConfig({
             label: "Hero Image",
           },
           {
+            type: "string",
+            name: "videoUrl",
+            label: "Opening Video URL",
+            description: "Optional video displayed before the field report body.",
+          },
+          {
             type: "rich-text",
             name: "body",
             label: "Body",

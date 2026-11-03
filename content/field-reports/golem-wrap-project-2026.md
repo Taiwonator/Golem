@@ -2,6 +2,7 @@
 title: 'Golem Wrap Project'
 slug: 'golem-wrap-project-2026'
 heroImage: ""
+videoUrl: "https://golem-uploads-bucket.s3.eu-west-2.amazonaws.com/videos/WhatsApp+Video+2026-10-26+at+03.51.10.mp4"
 publishedDate: "2026-10-29T00:00:00.000Z"
 status: 'published'
 ---

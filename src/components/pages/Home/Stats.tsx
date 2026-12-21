@@ -11,7 +11,7 @@ import Stack from 'src/components/layouts/Stack'
 
 const statData: StatsData = {
     families: {
-        count: '100+',
+        count: '200+',
         text: "We are dedicated to serving families, especially widows and their children. We believe in equipping them in order that they may continue to help others and themselves."
     },
     posts: {

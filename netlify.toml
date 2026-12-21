@@ -9,4 +9,9 @@ to = '/.netlify/functions/api/:splat'
 status = 200
 
 [functions]
+directory = 'netlify/functions'
 node_bundler = 'esbuild'
+
+[functions.mcp]
+# Keep the SDK's own ESM/CommonJS dependency loading intact in the function bundle.
+external_node_modules = ['@modelcontextprotocol/sdk', 'zod']

@@ -1,6 +1,7 @@
 import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createServer, serviceInfo } from './server.js';
+import { createOAuth, readOAuthConfig } from './oauth.js';
 
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '::1']);
 const splitList = (value = '') => value.split(',').map((part) => part.trim()).filter(Boolean);
@@ -16,10 +17,11 @@ export function readConfig(env = process.env) {
     host: env.GOLEM_MCP_HOST || '127.0.0.1',
     allowedHosts: splitList(env.GOLEM_MCP_ALLOWED_HOSTS),
     allowedOrigins: splitList(env.GOLEM_MCP_ALLOWED_ORIGINS),
+    oauth: createOAuth(readOAuthConfig(env)),
   };
 }
 
-export function createApp({ host = '127.0.0.1', allowedHosts = [], allowedOrigins = [] } = {}) {
+export function createApp({ host = '127.0.0.1', allowedHosts = [], allowedOrigins = [], oauth = createOAuth(readOAuthConfig()) } = {}) {
   if (!loopbackHosts.has(host) && allowedHosts.length === 0) {
     throw new Error('Non-loopback binding requires GOLEM_MCP_ALLOWED_HOSTS.');
   }
@@ -51,7 +53,31 @@ export function createApp({ host = '127.0.0.1', allowedHosts = [], allowedOrigin
 
   app.get('/health', (_req, res) => res.json({ status: 'ok', service: serviceInfo.name }));
 
+  for (const path of oauth.metadataPaths) {
+    app.get(path, (req, res) => {
+      const requestUrl = new URL(req.originalUrl, `${req.protocol}://${req.headers.host}`);
+      const metadata = oauth.metadataResponse(requestUrl);
+      if (!metadata) return res.status(404).json({ error: 'MCP resource not configured.' });
+      return metadata.json().then((body) => res.json(body));
+    });
+  }
+
   app.post('/mcp', async (req, res) => {
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
+    }
+    const authentication = await oauth.authenticate(
+      new URL(req.originalUrl, `${req.protocol}://${req.headers.host}`), headers,
+    );
+    if (authentication.response) {
+      const response = authentication.response;
+      response.headers.forEach((value, name) => res.set(name, value));
+      res.status(response.status).send(await response.text());
+      return;
+    }
+    // The Node transport forwards req.auth to MCP request handlers.
+    req.auth = authentication.authInfo;
     const server = createServer();
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

@@ -3,18 +3,27 @@ import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createWebHandler, readNetlifyConfig } from '../src/netlify.js';
+import { oauthFixture } from './oauth-fixture.js';
+
+const fixture = oauthFixture();
+const accessToken = await fixture.sign();
+const configForTest = (env = {}) => ({ ...readNetlifyConfig(env), oauth: fixture.oauth });
 
 const endpoint = 'https://golemoutreach.org/mcp';
-const protocolHeaders = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+const protocolHeaders = {
+  'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+  Authorization: `Bearer ${accessToken}`,
+};
 
-test('deployed function entry routes /mcp and exposes the same service tool', async () => {
+test('deployed function exposes discovery publicly and challenges unauthenticated calls', async () => {
   const { default: handler, config } = await import('../../../netlify/functions/mcp.mjs');
-  assert.deepEqual(config, { path: '/mcp' });
-  const response = await handler(post(JSON.stringify({
-    jsonrpc: '2.0', id: 1, method: 'tools/list', params: {},
-  })));
-  assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).result.tools.map(({ name }) => name), ['get_service_info']);
+  assert.deepEqual(config, { path: ['/mcp', '/.well-known/oauth-protected-resource/mcp'] });
+  const metadata = await handler(new Request('https://golemoutreach.org/.well-known/oauth-protected-resource/mcp'));
+  assert.equal(metadata.status, 200);
+  assert.equal((await metadata.json()).resource, endpoint);
+  const response = await handler(post('{}', { 'Content-Type': 'application/json' }));
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get('www-authenticate'), /oauth-protected-resource\/mcp/);
 });
 
 function post(body, headers = protocolHeaders) {
@@ -22,11 +31,12 @@ function post(body, headers = protocolHeaders) {
 }
 
 test('Netlify handler supports the real MCP client without a persistent server', async () => {
-  const handler = createWebHandler(readNetlifyConfig({}));
+  const handler = createWebHandler(configForTest());
   await Promise.all([1, 2].map(async (number) => {
     const client = new Client({ name: `netlify-test-${number}`, version: '0.1.0' });
     const statuses = [];
     const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
+      requestInit: { headers: { Authorization: `Bearer ${accessToken}` } },
       fetch: async (input, init) => {
         const response = await handler(new Request(input, init));
         statuses.push(response.status);
@@ -57,7 +67,7 @@ test('Netlify handler supports the real MCP client without a persistent server',
 });
 
 test('Netlify handler rejects unsupported methods instead of opening SSE', async () => {
-  const handler = createWebHandler(readNetlifyConfig({}));
+  const handler = createWebHandler(configForTest());
   for (const method of ['GET', 'DELETE', 'PUT', 'OPTIONS', 'HEAD']) {
     const response = await handler(new Request(endpoint, { method }));
     assert.equal(response.status, 405);
@@ -66,7 +76,7 @@ test('Netlify handler rejects unsupported methods instead of opening SSE', async
 });
 
 test('Netlify handler validates host and browser origin, including preview hosts', async () => {
-  const handler = createWebHandler(readNetlifyConfig({
+  const handler = createWebHandler(configForTest({
     DEPLOY_PRIME_URL: 'https://deploy-preview-12--golem.netlify.app',
     GOLEM_MCP_ALLOWED_ORIGINS: 'https://chatgpt.com',
   }));
@@ -79,7 +89,7 @@ test('Netlify handler validates host and browser origin, including preview hosts
 });
 
 test('Netlify handler rejects malformed, oversized, and invalid protocol requests', async () => {
-  const handler = createWebHandler(readNetlifyConfig({}));
+  const handler = createWebHandler(configForTest());
   const malformed = await handler(post('{broken'));
   assert.equal(malformed.status, 400);
   assert.equal(malformed.headers.get('cache-control'), 'no-store');
@@ -87,6 +97,6 @@ test('Netlify handler rejects malformed, oversized, and invalid protocol request
   assert.equal(oversized.status, 413);
   const invalid = await handler(post(JSON.stringify({ not: 'json-rpc' })));
   assert.equal(invalid.status, 400);
-  const wrongAccept = await handler(post('{}', { 'Content-Type': 'application/json', Accept: 'application/json' }));
+  const wrongAccept = await handler(post('{}', { ...protocolHeaders, Accept: 'application/json' }));
   assert.equal(wrongAccept.status, 406);
 });

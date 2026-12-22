@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.171.0",
+    "@clerk/backend": "3.41.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@react-hook/mouse-position": "^4.1.3",
     "@tinacms/auth": "^1.1.2",
@@ -21,6 +22,7 @@
     "embla-carousel-react": "^5.0.1",
     "express": "^5.2.1",
     "faker": "^5.5.3",
+    "jose": "6.3.1",
     "keen-slider": "^6.7.0",
     "next": "14",
     "next-tinacms-s3": "^20.0.3",

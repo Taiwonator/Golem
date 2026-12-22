@@ -1,5 +1,9 @@
 # Understand and build the GOLEM MCP
 
+Implementation update: Clerk OAuth now protects the tool. Examples below describe
+the initial prototype; authenticated smoke checks require an OAuth access token.
+See [current OAuth setup](../services/golem-mcp/OAUTH.md) for the current behaviour.
+
 A practical course using the server already in this repository. Eight lessons,
 roughly 30–60 minutes each: about 6 hours at a relaxed pace. No AWS, TinaCMS, or
 GitHub course is required. Those services appear only as examples of future tools.

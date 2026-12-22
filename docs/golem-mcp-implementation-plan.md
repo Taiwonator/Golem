@@ -1,7 +1,8 @@
 # GOLEM MCP implementation plan
 
-Status: Milestone 1 service and Netlify /mcp adapter implemented and verified locally. Remote ChatGPT
-connection, authentication, GitHub access, and S3 access are not configured yet.
+Status: Netlify /mcp and Clerk OAuth verification implemented with automated tests.
+The deployed prototype was connected successfully; OAuth changes still require
+redeployment and a live Clerk login. GitHub and S3 access are not implemented.
 
 Requirements: [ChatGPT site management specification](agent-content-management-spec.md).
 
@@ -55,6 +56,10 @@ remains pending deployment through the existing Netlify site and account setup.
 Done when: ChatGPT calls the tool and displays its result.
 
 ### 2. Authorise the two users
+
+OAuth discovery and token verification are implemented; see
+[Clerk OAuth setup](../services/golem-mcp/OAUTH.md). Clerk account restrictions and
+a live approved-user login remain deployment checks.
 
 - Select a managed sign-in provider and implement the MCP-compatible authorisation
   flow. Google sign-in or an email link may identify the user within that flow;

@@ -1,5 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createServer } from './server.js';
+import { createOAuth, readOAuthConfig } from './oauth.js';
 
 const splitList = (value = '') => value.split(',').map((part) => part.trim()).filter(Boolean);
 const responseHeaders = { 'Cache-Control': 'no-store' };
@@ -13,10 +14,13 @@ export function readNetlifyConfig(env = process.env) {
   for (const name of ['URL', 'DEPLOY_URL', 'DEPLOY_PRIME_URL']) {
     if (env[name]) allowedHosts.add(new URL(env[name]).hostname);
   }
-  return { allowedHosts: [...allowedHosts], allowedOrigins: splitList(env.GOLEM_MCP_ALLOWED_ORIGINS) };
+  return {
+    allowedHosts: [...allowedHosts], allowedOrigins: splitList(env.GOLEM_MCP_ALLOWED_ORIGINS),
+    oauth: createOAuth(readOAuthConfig(env)),
+  };
 }
 
-export function createWebHandler({ allowedHosts, allowedOrigins = [] } = readNetlifyConfig()) {
+export function createWebHandler({ allowedHosts, allowedOrigins = [], oauth = createOAuth(readOAuthConfig()) } = readNetlifyConfig()) {
   for (const origin of allowedOrigins) {
     const url = new URL(origin);
     if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) {
@@ -32,12 +36,20 @@ export function createWebHandler({ allowedHosts, allowedOrigins = [] } = readNet
     if (origin && !allowedOrigins.includes(origin)) {
       return Response.json({ error: 'Origin not allowed.' }, { status: 403, headers: responseHeaders });
     }
+    const metadata = oauth.metadataResponse(request.url);
+    if (metadata) {
+      if (request.method === 'GET') return metadata;
+      return new Response(null, { status: 405, headers: { Allow: 'GET', ...responseHeaders } });
+    }
     // No subscription stream or session deletion in this stateless JSON endpoint.
     if (request.method !== 'POST') {
       return Response.json({ error: 'Use POST for MCP requests.' }, {
         status: 405, headers: { ...responseHeaders, Allow: 'POST' },
       });
     }
+
+    const authentication = await oauth.authenticate(request.url, request.headers);
+    if (authentication.response) return authentication.response;
 
     const server = createServer();
     const transport = new WebStandardStreamableHTTPServerTransport({
@@ -47,7 +59,7 @@ export function createWebHandler({ allowedHosts, allowedOrigins = [] } = readNet
     });
     try {
       await server.connect(transport);
-      const response = await transport.handleRequest(request);
+      const response = await transport.handleRequest(request, { authInfo: authentication.authInfo });
       // Consume the JSON response before closing: the transport owns its stream.
       // This handler deliberately does not support long-lived SSE responses.
       const body = response.body === null ? null : await response.arrayBuffer();

@@ -7,11 +7,11 @@ const { version } = packageInfo;
 export const serviceInfo = Object.freeze({
   name: 'golem-mcp',
   version,
-  stage: 'connection-test',
+  stage: 'authenticated-connection-test',
   capabilities: ['service-information'],
   githubConnected: false,
   s3Connected: false,
-  authentication: 'not-configured',
+  authentication: 'clerk-oauth',
 });
 
 // One instance per HTTP request: no shared conversation or client state.
@@ -20,7 +20,7 @@ export function createServer() {
     { name: serviceInfo.name, version },
     {
       instructions: 'GOLEM connection prototype. Use get_service_info to test connectivity. '
-        + 'Repository access, image storage, and user authentication are not configured.',
+        + 'Clerk OAuth authentication is required. Repository access and image storage are not configured.',
     },
   );
 

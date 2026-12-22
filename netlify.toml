@@ -14,4 +14,4 @@ node_bundler = 'esbuild'
 
 [functions.mcp]
 # Keep the SDK's own ESM/CommonJS dependency loading intact in the function bundle.
-external_node_modules = ['@modelcontextprotocol/sdk', 'zod']
+external_node_modules = ['@modelcontextprotocol/sdk', '@clerk/backend', 'jose', 'zod']

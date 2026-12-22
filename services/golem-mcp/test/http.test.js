@@ -31,7 +31,7 @@ test('SDK clients initialise, discover, and call the isolated read-only tool', a
         requestInit: { headers: { Authorization: `Bearer ${accessToken}` } },
       }));
       const { tools } = await client.listTools();
-      assert.deepEqual(tools.map(({ name }) => name), ['get_service_info']);
+      assert.deepEqual(tools.map(({ name }) => name), ['get_service_info', 'create_content_pr']);
       assert.equal(tools[0].annotations.readOnlyHint, true);
       const result = await client.callTool({ name: 'get_service_info', arguments: {} });
       assert.equal(result.isError, undefined);

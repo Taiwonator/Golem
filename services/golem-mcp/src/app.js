@@ -2,6 +2,8 @@ import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createServer, serviceInfo } from './server.js';
 import { createOAuth, readOAuthConfig } from './oauth.js';
+import { createContentPrService } from './content-pr.js';
+import { readGitHubConfig } from './github.js';
 
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '::1']);
 const splitList = (value = '') => value.split(',').map((part) => part.trim()).filter(Boolean);
@@ -18,10 +20,14 @@ export function readConfig(env = process.env) {
     allowedHosts: splitList(env.GOLEM_MCP_ALLOWED_HOSTS),
     allowedOrigins: splitList(env.GOLEM_MCP_ALLOWED_ORIGINS),
     oauth: createOAuth(readOAuthConfig(env)),
+    contentPrService: createContentPrService(readGitHubConfig(env)),
   };
 }
 
-export function createApp({ host = '127.0.0.1', allowedHosts = [], allowedOrigins = [], oauth = createOAuth(readOAuthConfig()) } = {}) {
+export function createApp({
+  host = '127.0.0.1', allowedHosts = [], allowedOrigins = [], oauth = createOAuth(readOAuthConfig()),
+  contentPrService = createContentPrService(),
+} = {}) {
   if (!loopbackHosts.has(host) && allowedHosts.length === 0) {
     throw new Error('Non-loopback binding requires GOLEM_MCP_ALLOWED_HOSTS.');
   }
@@ -78,7 +84,7 @@ export function createApp({ host = '127.0.0.1', allowedHosts = [], allowedOrigin
     }
     // The Node transport forwards req.auth to MCP request handlers.
     req.auth = authentication.authInfo;
-    const server = createServer();
+    const server = createServer({ contentPrService });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

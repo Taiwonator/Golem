@@ -1,8 +1,10 @@
 # GOLEM MCP
 
 MCP tool package for the [GOLEM implementation plan](../../docs/golem-mcp-implementation-plan.md).
-This slice exposes one read-only `get_service_info` tool, protected by Clerk OAuth.
-It has no GitHub, AWS, or publication tools. See [OAuth setup and live verification](OAUTH.md).
+Clerk OAuth protects `get_service_info` and `create_content_pr`. The PR tool can
+propose new blogs and field reports after server GitHub credentials and writer
+permissions are configured. See [PR setup](PRS.md) and [OAuth setup](OAUTH.md).
+S3 uploads, content updates, merges, and deployment tools are not implemented.
 
 Learning guide: [Understand and build the GOLEM MCP](../../docs/mcp-course.md),
 an eight-lesson course following this service's actual code.
@@ -107,6 +109,6 @@ Official guides: [ChatGPT connection](https://developers.openai.com/plugins/depl
 
 ## Next milestone
 
-Complete a live Clerk sign-in and authenticated tool call after deployment. Then
-configure read-only GitHub or S3 access, preserving the Clerk instance's approved-user
-policy and any tool-specific permissions.
+Configure [GitHub credentials and permitted Clerk writers](PRS.md), deploy, refresh
+the ChatGPT tool list, and verify a real content PR. Then add S3 image browsing
+and uploads. A created PR still needs owner review and merge.

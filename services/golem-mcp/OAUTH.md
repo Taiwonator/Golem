@@ -57,9 +57,9 @@ opaque-verification key together and reconnecting clients.
   request creates a fresh server and transport, and verified auth context is passed
   to the SDK. Only public discovery/key data is cached, never user authentication.
 
-Clerk controls the sign-in/consent UI and configured account restrictions. Existing
-application permissions remain separate from authentication. No new allowlist,
-role, GitHub permission, or S3 permission is created by this change.
+Clerk controls the sign-in/consent UI and configured account restrictions. Application permissions remain separate from authentication. The content PR tool
+adds a server-side Clerk user-ID writer list; see [PR permissions](PRS.md). Read-only
+service information remains available to authenticated callers.
 
 ## Exact URI behaviour
 

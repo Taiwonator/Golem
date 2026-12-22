@@ -2,7 +2,9 @@
 
 Status: Netlify /mcp and Clerk OAuth verification implemented with automated tests.
 The deployed prototype was connected successfully; OAuth changes still require
-redeployment and a live Clerk login. GitHub and S3 access are not implemented.
+redeployment and a live Clerk login. New-content PR creation is implemented with
+a fine-grained server token and explicit Clerk writer IDs; live GitHub setup and
+verification are pending. S3 access is not implemented.
 
 Requirements: [ChatGPT site management specification](agent-content-management-spec.md).
 
@@ -82,6 +84,10 @@ Done when: ChatGPT finds and reads an existing blog and field report remotely,
 with no changes to GitHub.
 
 ### 4. Create a content PR
+
+Implemented for new blogs/reports using a restricted server token; see
+[PR setup and limits](../services/golem-mcp/PRS.md). GitHub App installation-token
+renewal, existing-content edits, and live PR verification remain follow-up work.
 
 - Add GitHub App permissions for content writes and PR creation.
 - Accept structured article/report fields prepared by ChatGPT, validate them,

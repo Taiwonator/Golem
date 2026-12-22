@@ -39,6 +39,7 @@
     "serverless-http": "^4.0.0",
     "swr": "^1.0.1",
     "tinacms": "^3.6.3",
+    "yaml": "2.8.2",
     "zod": "4.6.7"
   },
   "devDependencies": {

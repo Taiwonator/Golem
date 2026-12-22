@@ -1,6 +1,8 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createServer } from './server.js';
 import { createOAuth, readOAuthConfig } from './oauth.js';
+import { createContentPrService } from './content-pr.js';
+import { readGitHubConfig } from './github.js';
 
 const splitList = (value = '') => value.split(',').map((part) => part.trim()).filter(Boolean);
 const responseHeaders = { 'Cache-Control': 'no-store' };
@@ -17,10 +19,14 @@ export function readNetlifyConfig(env = process.env) {
   return {
     allowedHosts: [...allowedHosts], allowedOrigins: splitList(env.GOLEM_MCP_ALLOWED_ORIGINS),
     oauth: createOAuth(readOAuthConfig(env)),
+    contentPrService: createContentPrService(readGitHubConfig(env)),
   };
 }
 
-export function createWebHandler({ allowedHosts, allowedOrigins = [], oauth = createOAuth(readOAuthConfig()) } = readNetlifyConfig()) {
+export function createWebHandler({
+  allowedHosts, allowedOrigins = [], oauth = createOAuth(readOAuthConfig()),
+  contentPrService = createContentPrService(),
+} = readNetlifyConfig()) {
   for (const origin of allowedOrigins) {
     const url = new URL(origin);
     if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) {
@@ -51,7 +57,7 @@ export function createWebHandler({ allowedHosts, allowedOrigins = [], oauth = cr
     const authentication = await oauth.authenticate(request.url, request.headers);
     if (authentication.response) return authentication.response;
 
-    const server = createServer();
+    const server = createServer({ contentPrService });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

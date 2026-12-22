@@ -10,7 +10,7 @@ const splitList = (value = '') => value.split(',').map((part) => part.trim()).fi
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const keySchema = z.string().min(1).max(1024);
 export const listImagesSchema = z.object({
-  prefix: z.string().max(1024).default('').describe('Optional key prefix relative to the configured images/ folder, not a filename search.'),
+  prefix: z.string().max(1024).default('').describe('Optional key prefix relative to the configured gallery/ folder, not a filename search.'),
   cursor: z.string().min(1).max(8192).optional(),
   limit: z.number().int().min(1).max(100).default(20),
 }).strict();
@@ -30,6 +30,7 @@ export const imageSchema = z.object({
   contentType: z.string().nullable(), size: z.number(), lastModified: z.string().nullable(),
   verified: z.boolean(), width: z.number().optional(), height: z.number().optional(),
   reused: z.boolean().optional(),
+  deployment: z.enum(['triggered', 'failed', 'not-configured', 'unchanged']).optional(),
 });
 export const listImagesOutputSchema = z.object({
   images: z.array(imageSchema), prefix: z.string(), scannedKeys: z.number(), nextCursor: z.string().nullable(),
@@ -41,7 +42,8 @@ export class S3ImageError extends Error {
 
 export function readS3Config(env = process.env) {
   return {
-    bucket: env.S3_BUCKET, region: env.S3_REGION, prefix: env.GOLEM_S3_PREFIX || 'images/',
+    bucket: env.S3_BUCKET, region: env.S3_REGION, prefix: env.GOLEM_S3_PREFIX || 'gallery/',
+    buildHookUrl: env.GOLEM_NETLIFY_BUILD_HOOK_URL,
     accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY, sessionToken: env.S3_SESSION_TOKEN,
     allowedUserIds: splitList(env.GOLEM_S3_ALLOWED_USER_IDS),
     downloadHosts: [...defaultDownloadHosts, ...splitList(env.GOLEM_S3_FILE_DOWNLOAD_HOSTS)],
@@ -124,7 +126,7 @@ async function validateImage(bytes, declaredType) {
 }
 
 export function createS3ImageService(config = readS3Config(), { client, fetchFn = fetch } = {}) {
-  const prefix = config.prefix || 'images/';
+  const prefix = config.prefix || 'gallery/';
   if (!prefix.endsWith('/') || !safePath(prefix) || prefix === '') throw new Error('GOLEM_S3_PREFIX must be a relative folder prefix ending in /.');
   const partialCredentials = Boolean(config.accessKeyId) !== Boolean(config.secretAccessKey);
   const configured = Boolean(config.bucket && config.region && !partialCredentials);
@@ -164,6 +166,25 @@ export function createS3ImageService(config = readS3Config(), { client, fetchFn 
     catch { return key.split('/').at(-1); }
   }
   const date = (value) => value ? new Date(value).toISOString() : null;
+  async function triggerDeployment() {
+    if (!config.buildHookUrl) return 'not-configured';
+    try {
+      const url = new URL(config.buildHookUrl);
+      // This secret comes only from server configuration, never tool arguments.
+      if (url.protocol !== 'https:' || url.hostname !== 'api.netlify.com' || url.port
+        || url.username || url.password || url.search || url.hash
+        || !/^\/build_hooks\/[A-Za-z0-9_-]+$/.test(url.pathname)) return 'failed';
+      const response = await fetchFn(url.href, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8_000),
+      });
+      await response.body?.cancel();
+      return response.ok ? 'triggered' : 'failed';
+    } catch {
+      // An uploaded image remains successful even if the rebuild fails. Never
+      // return the secret hook URL or an upstream response body to the caller.
+      return 'failed';
+    }
+  }
   async function download(file) {
     let url = new URL(file.download_url);
     const hosts = new Set(config.downloadHosts || defaultDownloadHosts);
@@ -206,7 +227,7 @@ export function createS3ImageService(config = readS3Config(), { client, fetchFn 
       if (!safePath(requestedPrefix)) throw new S3ImageError('INVALID_KEY', 'Use a relative prefix within the configured image folder.');
       const page = await send(new ListObjectsV2Command({ Bucket: config.bucket, Prefix: requestedPrefix, MaxKeys: input.limit, ContinuationToken: input.cursor }));
       const images = (page.Contents || []).filter(({ Key, Size }) => Key && Size && safePath(Key) && Key.startsWith(requestedPrefix)
-        && (/\.(?:jpe?g|png|webp)$/i.test(Key) || /^agent\/[a-f0-9]{32}$/.test(Key.slice(prefix.length))))
+        && (/\.(?:jpe?g|png|webp)$/i.test(Key) || /^(?:agent\/)?[a-f0-9]{32}$/.test(Key.slice(prefix.length))))
         .map(({ Key, Size, LastModified }) => ({
           key: Key, filename: filename(Key), url: publicUrl(Key), size: Size, lastModified: date(LastModified),
           contentType: /\.png$/i.test(Key) ? 'image/png' : /\.webp$/i.test(Key) ? 'image/webp' : /\.jpe?g$/i.test(Key) ? 'image/jpeg' : null,
@@ -237,7 +258,7 @@ export function createS3ImageService(config = readS3Config(), { client, fetchFn 
       const requestHash = hash(`${userId}\0${input.requestId}`).slice(0, 32);
       // One fixed key for the actor/request, independent of MIME type or filename.
       // Content-Type serves it correctly even without an extension.
-      const key = `${prefix}agent/${requestHash}`;
+      const key = `${prefix}${requestHash}`;
       const fingerprint = hash(JSON.stringify({ sha256: hash(bytes), name, ...image }));
       let reused = false;
       try {
@@ -257,8 +278,9 @@ export function createS3ImageService(config = readS3Config(), { client, fetchFn 
         }
         reused = true;
       }
+      const deployment = reused ? 'unchanged' : await triggerDeployment();
       return { key, filename: name, url: publicUrl(key), size: bytes.length,
-        lastModified: null, verified: true, reused, ...image };
+        lastModified: null, verified: true, reused, deployment, ...image };
     },
   };
 }

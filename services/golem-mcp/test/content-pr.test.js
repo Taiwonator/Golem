@@ -47,6 +47,7 @@ test('field report uses heroImage storage for the thumbnail without blog-only fi
   const github = githubFixture();
   const { snippet, ...report } = input;
   report.type = 'field-report';
+  report.imageUrl = 'https://golem-uploads-bucket.s3.eu-west-2.amazonaws.com/gallery/27a8c4a4d25d047d8029557596b1c463';
   const result = await serviceFor(github).create(report, authInfo);
   assert.equal(result.path, 'content/field-reports/a-new-golem-article.md');
   const fields = parseYaml([...github.trees.values()][0].tree[0].content.split('---\n')[1]);

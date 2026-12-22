@@ -16,8 +16,8 @@ export const contentPrSchema = z.object({
     const url = new URL(value);
     return url.protocol === 'https:' && url.hostname === imageHost && !url.port
       && !url.username && !url.password && !url.search && !url.hash
-      && url.pathname.startsWith('/images/') && url.pathname.length > '/images/'.length;
-  }, 'Select a stable HTTPS image URL under the existing GOLEM S3 bucket images/ prefix.')
+      && /^\/(?:images|gallery)\/.+/.test(url.pathname);
+  }, 'Select a stable HTTPS image URL under the GOLEM S3 bucket gallery/ or images/ prefix.')
     .describe('Existing S3 image: blog hero image or field report thumbnail. No upload is performed.'),
   snippet: z.string().trim().min(1).max(1000).optional().describe('Required for blogs; plain-text summary.'),
   featured: z.boolean().optional(),

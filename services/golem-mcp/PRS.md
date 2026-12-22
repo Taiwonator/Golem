@@ -77,7 +77,7 @@ executed):
 For a field report, use `type: "field-report"` and omit `snippet`, `featured`, and
 `author`. The selected image is its **thumbnail**, stored in the existing
 `heroImage` frontmatter field. An author, if provided for a blog, must reference an
-existing `content/authors/<name>.json`. The PR tool validates the stable bucket URL and `images/` prefix. Use the
+existing `content/authors/<name>.json`. The PR tool validates the stable bucket URL and `gallery/` or legacy `images/` prefix. Use the
 [S3 tools](S3.md) to browse and inspect an existing object or upload an attachment
 first; the PR tool itself does not independently fetch the image.
 

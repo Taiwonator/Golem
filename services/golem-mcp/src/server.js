@@ -101,7 +101,7 @@ export function createServer({ contentPrService = createContentPrService(), s3Se
   };
   server.registerTool('list_images', {
     title: 'Browse GOLEM images',
-    description: 'List one page of existing S3 image candidates, with stable URLs. Prefix filtering is case-sensitive and relative to the configured images/ folder. Follow nextCursor even if a page has no images. Listing is filename-based; use get_image to verify image bytes and dimensions.',
+    description: 'List one page of existing S3 image candidates, with stable URLs. Prefix filtering is case-sensitive and relative to the configured gallery/ folder. Follow nextCursor even if a page has no images. Listing is filename-based; use get_image to verify image bytes and dimensions.',
     inputSchema: listImagesSchema, outputSchema: listImagesOutputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, imageHandler('list'));
@@ -113,7 +113,7 @@ export function createServer({ contentPrService = createContentPrService(), s3Se
   }, imageHandler('get'));
   server.registerTool('upload_image', {
     title: 'Upload a GOLEM image',
-    description: 'Upload a user-attached JPEG, PNG, or WebP from ChatGPT to S3 (10 MiB, 20 megapixels maximum). Returns a stable image URL for blogs or report thumbnails. Generate requestId once and reuse the same ID/file on retries. Existing objects are never overwritten. The configured bucket delivery policy applies to the uploaded image.',
+    description: 'Upload a user-attached JPEG, PNG, or WebP from ChatGPT to the S3 gallery folder (10 MiB, 20 megapixels maximum). Returns a stable image URL and deployment status. A new upload triggers a gallery rebuild when the server build hook is configured; triggered means requested, not deployed. If deployment failed, the image is still uploaded and an owner must trigger the build manually. Generate requestId once and reuse the same ID/file on retries. Existing objects are never overwritten. The configured bucket delivery policy applies to the uploaded image.',
     inputSchema: uploadImageSchema, outputSchema: imageSchema,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     _meta: { 'openai/fileParams': ['file'] },

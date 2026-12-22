@@ -10,7 +10,7 @@ import { createWebHandler, readNetlifyConfig } from '../src/netlify.js';
 import { oauthFixture } from './oauth-fixture.js';
 
 const config = {
-  bucket: 'golem-uploads-bucket', region: 'eu-west-2', prefix: 'images/',
+  bucket: 'golem-uploads-bucket', region: 'eu-west-2', prefix: 'gallery/',
   allowedUserIds: ['user_test'], downloadHosts: ['files.oaiusercontent.com'],
 };
 const authInfo = { extra: { userId: 'user_test' } };
@@ -54,7 +54,7 @@ test('upload validates bytes, stores under the image prefix, and returns a stabl
   const result = await fixture.service().upload(upload, authInfo);
   assert.equal(result.contentType, 'image/png');
   assert.equal(result.width, 2); assert.equal(result.height, 3);
-  assert.match(result.key, /^images\/agent\/[a-f0-9]{32}$/);
+  assert.match(result.key, /^gallery\/[a-f0-9]{32}$/);
   assert.equal(result.url, `https://golem-uploads-bucket.s3.eu-west-2.amazonaws.com/${result.key}`);
   assert.equal(result.verified, true);
   assert.equal(result.reused, false);
@@ -79,10 +79,65 @@ test('SDK sends and signs the actual no-overwrite header with the installed AWS 
     } },
   });
   try {
-    await client.send(conditionalPut({ Bucket: config.bucket, Key: 'images/test', Body: png, ContentType: 'image/png' }));
+    await client.send(conditionalPut({ Bucket: config.bucket, Key: 'gallery/test', Body: png, ContentType: 'image/png' }));
     assert.equal(sent.headers['if-none-match'], '*');
     assert.ok(sent.headers.authorization.includes('if-none-match'));
   } finally { client.destroy(); }
+});
+
+test('new gallery uploads request a rebuild, while concurrent retries leave the deployment unchanged', async () => {
+  const fixture = s3Fixture();
+  const hookUrl = 'https://api.netlify.com/build_hooks/test-secret-hook';
+  const hooks = [];
+  const service = () => createS3ImageService({ ...config, buildHookUrl: hookUrl }, {
+    client: fixture.client,
+    fetchFn: async (url, options) => {
+      if (url === hookUrl) {
+        assert.equal(fixture.objects.size, 1); // Rebuild only after S3 succeeds.
+        hooks.push(options);
+        return new Response('accepted');
+      }
+      return fixture.fetchFn(url, options);
+    },
+  });
+  const results = await Promise.all(Array.from({ length: 4 }, () => service().upload(upload, authInfo)));
+  assert.equal(hooks.length, 1);
+  assert.equal(hooks[0].method, 'POST');
+  assert.equal(hooks[0].redirect, 'error');
+  assert.equal(hooks[0].headers, undefined);
+  assert.equal(results.filter(({ deployment }) => deployment === 'triggered').length, 1);
+  assert.equal(results.filter(({ deployment }) => deployment === 'unchanged').length, 3);
+  assert.ok(results.every(({ key }) => /^gallery\/[a-f0-9]{32}$/.test(key)));
+  assert.equal(JSON.stringify(results).includes('test-secret-hook'), false);
+  await assert.rejects(service().upload({ ...upload, file: { ...file, file_name: 'changed.png' } }, authInfo), { code: 'REQUEST_CONFLICT' });
+  await assert.rejects(service().upload(upload, { extra: { userId: 'other' } }), { code: 'NOT_AUTHORIZED' });
+  assert.equal(hooks.length, 1);
+});
+
+test('build hook failures preserve successful uploads and never expose hook credentials', async () => {
+  for (const mode of ['http-error', 'network-error', 'invalid-url']) {
+    const fixture = s3Fixture();
+    const hookUrl = mode === 'invalid-url' ? 'https://untrusted.example/build_hooks/test-secret-hook' : 'https://api.netlify.com/build_hooks/test-secret-hook';
+    let hookCalls = 0;
+    const service = createS3ImageService({ ...config, buildHookUrl: hookUrl }, {
+      client: fixture.client,
+      fetchFn: async (url, options) => {
+        if (url === file.download_url) return fixture.fetchFn(url, options);
+        hookCalls++;
+        if (mode === 'network-error') throw new Error(hookUrl);
+        return new Response(hookUrl, { status: 500 });
+      },
+    });
+    const result = await service.upload(upload, authInfo);
+    assert.equal(result.deployment, 'failed');
+    assert.equal(result.verified, true);
+    assert.equal(fixture.objects.size, 1);
+    assert.equal(hookCalls, mode === 'invalid-url' ? 0 : 1);
+    assert.equal(JSON.stringify(result).includes('test-secret-hook'), false);
+  }
+  const fixture = s3Fixture();
+  assert.equal((await fixture.service().upload(upload, authInfo)).deployment, 'not-configured');
+  assert.equal(fixture.downloads.length, 1);
 });
 
 test('retries and concurrent uploads across fresh service instances reuse one object', async () => {
@@ -109,19 +164,19 @@ test('file inputs work without optional name or MIME fields, including a refresh
 
 test('list preserves pagination and filters non-image candidates without losing the next cursor', async () => {
   const fixture = s3Fixture({ pages: {
-    first: { Contents: [{ Key: 'images/readme.txt', Size: 3 }], NextContinuationToken: 'next-page' },
-    'next-page': { Contents: [{ Key: 'images/old photo.jpg', Size: 100, LastModified: new Date('2026-12-22') }] },
+    first: { Contents: [{ Key: 'gallery/readme.txt', Size: 3 }], NextContinuationToken: 'next-page' },
+    'next-page': { Contents: [{ Key: 'gallery/old photo.jpg', Size: 100, LastModified: new Date('2026-12-22') }] },
   } });
   const first = await fixture.service().list({ limit: 1 }, authInfo);
   assert.deepEqual(first.images, []);
   assert.equal(first.nextCursor, 'next-page');
   assert.equal(first.scannedKeys, 1);
   const next = await fixture.service().list({ cursor: first.nextCursor, limit: 1 }, authInfo);
-  assert.equal(next.images[0].url.endsWith('/images/old%20photo.jpg'), true);
+  assert.equal(next.images[0].url.endsWith('/gallery/old%20photo.jpg'), true);
   assert.equal(next.images[0].verified, false);
   assert.equal(next.nextCursor, null);
   assert.equal(fixture.calls[1].input.ContinuationToken, 'next-page');
-  assert.equal(fixture.calls[1].input.Prefix, 'images/');
+  assert.equal(fixture.calls[1].input.Prefix, 'gallery/');
   assert.equal(fixture.calls[1].input.MaxKeys, 1);
 });
 
@@ -135,27 +190,27 @@ test('uploaded objects are browsable and get_image verifies actual dimensions an
   assert.equal(selected.contentType, 'image/png');
   assert.equal(selected.verified, true);
   assert.equal(selected.width, 2); assert.equal(selected.height, 3);
-  await assert.rejects(fixture.service().get({ key: 'images/missing.png' }, authInfo), { code: 'IMAGE_NOT_FOUND' });
+  await assert.rejects(fixture.service().get({ key: 'gallery/missing.png' }, authInfo), { code: 'IMAGE_NOT_FOUND' });
 });
 
 test('permissions, configuration and key restrictions are enforced before storage or attachment access', async () => {
   const fixture = s3Fixture();
   for (const operation of [
     (auth) => fixture.service().list({}, auth),
-    (auth) => fixture.service().get({ key: 'images/test.png' }, auth),
+    (auth) => fixture.service().get({ key: 'gallery/test.png' }, auth),
     (auth) => fixture.service().upload(upload, auth),
   ]) {
     await assert.rejects(operation({ extra: { userId: 'someone_else' } }), { code: 'NOT_AUTHORIZED' });
   }
   const missing = createS3ImageService({ ...config, bucket: undefined }, fixture);
   await assert.rejects(missing.list({}, authInfo), { code: 'NOT_CONFIGURED' });
-  for (const key of ['videos/test.png', 'images/../secret.png', '/images/test.png']) {
+  for (const key of ['videos/test.png', 'gallery/../secret.png', '/gallery/test.png']) {
     await assert.rejects(fixture.service().get({ key }, authInfo), { code: 'INVALID_KEY' });
   }
   await assert.rejects(fixture.service().list({ prefix: '../' }, authInfo), { code: 'INVALID_KEY' });
   assert.equal(fixture.calls.length, 0); assert.equal(fixture.downloads.length, 0);
   assert.equal(createS3ImageService({ ...config, accessKeyId: 'partial' }, fixture).configured, false);
-  assert.equal(readS3Config({ S3_BUCKET: config.bucket, S3_REGION: config.region }).prefix, 'images/');
+  assert.equal(readS3Config({ S3_BUCKET: config.bucket, S3_REGION: config.region }).prefix, 'gallery/');
 });
 
 test('default attachment domain rule supports changing regional hosts and rejects lookalikes and unsafe redirects', async () => {

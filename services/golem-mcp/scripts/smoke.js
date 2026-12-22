@@ -15,12 +15,12 @@ try {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
   }));
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(({ name }) => name), ['get_service_info', 'create_content_pr']);
+  assert.deepEqual(tools.map(({ name }) => name), ['get_service_info', 'create_content_pr', 'list_images', 'get_image', 'upload_image']);
   const result = await client.callTool({ name: 'get_service_info', arguments: {} });
   assert.equal(result.isError, undefined);
   assert.equal(result.structuredContent?.name, 'golem-mcp');
   assert.equal(typeof result.structuredContent?.githubConfigured, 'boolean');
-  assert.equal(result.structuredContent?.s3Connected, false);
+  assert.equal(typeof result.structuredContent?.s3Configured, 'boolean');
   assert.equal(result.structuredContent?.authentication, 'clerk-oauth');
   console.log('MCP initialisation, tool discovery, and tool call passed.');
   console.log(JSON.stringify(result.structuredContent, null, 2));

@@ -4,7 +4,7 @@ const config = readConfig();
 const app = createApp(config);
 const listener = app.listen(config.port, config.host, () => {
   console.log(`GOLEM MCP listening on ${config.host}:${config.port}; endpoint /mcp`);
-  console.log('Clerk OAuth required. PR creation requires server GitHub configuration; S3 uploads are not implemented.');
+  console.log('Clerk OAuth required. PR and S3 tools require server configuration and approved user IDs.');
 });
 
 listener.on('error', (error) => {

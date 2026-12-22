@@ -3,6 +3,7 @@ import { createServer } from './server.js';
 import { createOAuth, readOAuthConfig } from './oauth.js';
 import { createContentPrService } from './content-pr.js';
 import { readGitHubConfig } from './github.js';
+import { createS3ImageService, readS3Config } from './s3.js';
 
 const splitList = (value = '') => value.split(',').map((part) => part.trim()).filter(Boolean);
 const responseHeaders = { 'Cache-Control': 'no-store' };
@@ -20,12 +21,14 @@ export function readNetlifyConfig(env = process.env) {
     allowedHosts: [...allowedHosts], allowedOrigins: splitList(env.GOLEM_MCP_ALLOWED_ORIGINS),
     oauth: createOAuth(readOAuthConfig(env)),
     contentPrService: createContentPrService(readGitHubConfig(env)),
+    s3Service: createS3ImageService(readS3Config(env)),
   };
 }
 
 export function createWebHandler({
   allowedHosts, allowedOrigins = [], oauth = createOAuth(readOAuthConfig()),
   contentPrService = createContentPrService(),
+  s3Service = createS3ImageService(),
 } = readNetlifyConfig()) {
   for (const origin of allowedOrigins) {
     const url = new URL(origin);
@@ -57,7 +60,7 @@ export function createWebHandler({
     const authentication = await oauth.authenticate(request.url, request.headers);
     if (authentication.response) return authentication.response;
 
-    const server = createServer({ contentPrService });
+    const server = createServer({ contentPrService, s3Service });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

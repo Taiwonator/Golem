@@ -4,7 +4,9 @@ Status: Netlify /mcp and Clerk OAuth verification implemented with automated tes
 The deployed prototype was connected successfully; OAuth changes still require
 redeployment and a live Clerk login. New-content PR creation is implemented with
 a fine-grained server token and explicit Clerk writer IDs; live GitHub setup and
-verification are pending. S3 access is not implemented.
+verification are pending. S3 listing, inspection with previews, and ChatGPT file
+attachment uploads are implemented; live bucket and attachment tests await deployment
+and permitted-user configuration.
 
 Requirements: [ChatGPT site management specification](agent-content-management-spec.md).
 
@@ -101,6 +103,9 @@ URL. Production remains unchanged; the owner reviews and merges in GitHub.
 
 ### 5. Browse S3 images
 
+Implemented with paginated listing and validated visual previews. See
+[S3 setup and verification](../services/golem-mcp/S3.md).
+
 - Configure read access scoped to the chosen bucket and permitted image prefixes.
 - Add paginated listing, metadata, and image preview results.
 - Let ChatGPT present candidates and use the chosen stable URL in a content PR.
@@ -109,6 +114,10 @@ Done when: the father selects an existing image in chat for a blog hero or field
 report thumbnail and the PR contains the correct URL.
 
 ### 6. Upload an image from chat
+
+Implemented using ChatGPT file parameters, bounded downloads, image decoding, and
+conditional S3 writes. Actual ChatGPT attachment delivery and the live bucket
+require post-deployment verification; no live upload has been performed by tests.
 
 - Prove how the selected ChatGPT integration transfers actual attachment bytes to
   the service. Do not assume a chat attachment is a public URL the server can fetch.

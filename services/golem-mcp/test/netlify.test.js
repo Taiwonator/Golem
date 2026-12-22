@@ -48,7 +48,7 @@ test('Netlify handler supports the real MCP client without a persistent server',
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      assert.deepEqual(tools.map(({ name }) => name), ['get_service_info', 'create_content_pr']);
+      assert.deepEqual(tools.map(({ name }) => name), ['get_service_info', 'create_content_pr', 'list_images', 'get_image', 'upload_image']);
       const result = await client.callTool({ name: 'get_service_info', arguments: {} });
       assert.equal(result.isError, undefined);
       assert.equal(result.structuredContent.name, 'golem-mcp');

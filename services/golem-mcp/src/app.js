@@ -4,6 +4,7 @@ import { createServer, serviceInfo } from './server.js';
 import { createOAuth, readOAuthConfig } from './oauth.js';
 import { createContentPrService } from './content-pr.js';
 import { readGitHubConfig } from './github.js';
+import { createS3ImageService, readS3Config } from './s3.js';
 
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '::1']);
 const splitList = (value = '') => value.split(',').map((part) => part.trim()).filter(Boolean);
@@ -21,12 +22,14 @@ export function readConfig(env = process.env) {
     allowedOrigins: splitList(env.GOLEM_MCP_ALLOWED_ORIGINS),
     oauth: createOAuth(readOAuthConfig(env)),
     contentPrService: createContentPrService(readGitHubConfig(env)),
+    s3Service: createS3ImageService(readS3Config(env)),
   };
 }
 
 export function createApp({
   host = '127.0.0.1', allowedHosts = [], allowedOrigins = [], oauth = createOAuth(readOAuthConfig()),
   contentPrService = createContentPrService(),
+  s3Service = createS3ImageService(),
 } = {}) {
   if (!loopbackHosts.has(host) && allowedHosts.length === 0) {
     throw new Error('Non-loopback binding requires GOLEM_MCP_ALLOWED_HOSTS.');
@@ -84,7 +87,7 @@ export function createApp({
     }
     // The Node transport forwards req.auth to MCP request handlers.
     req.auth = authentication.authInfo;
-    const server = createServer({ contentPrService });
+    const server = createServer({ contentPrService, s3Service });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

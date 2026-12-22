@@ -10,13 +10,15 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "node --test",
-    "check": "node --check src/server.js && node --check src/app.js && node --check src/netlify.js && node --check src/oauth.js && node --check src/github.js && node --check src/content-pr.js && node --check src/index.js && node --check scripts/smoke.js",
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/netlify.js && node --check src/oauth.js && node --check src/github.js && node --check src/content-pr.js && node --check src/s3.js && node --check src/index.js && node --check scripts/smoke.js",
     "smoke": "node scripts/smoke.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.171.0",
     "@clerk/backend": "3.41.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "jose": "6.3.1",
+    "sharp": "0.35.6",
     "yaml": "2.8.2",
     "zod": "4.6.7"
   }

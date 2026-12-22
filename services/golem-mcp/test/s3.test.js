@@ -158,6 +158,38 @@ test('permissions, configuration and key restrictions are enforced before storag
   assert.equal(readS3Config({ S3_BUCKET: config.bucket, S3_REGION: config.region }).prefix, 'images/');
 });
 
+test('default attachment domain rule supports changing regional hosts and rejects lookalikes and unsafe redirects', async () => {
+  const defaults = readS3Config({ S3_BUCKET: config.bucket, S3_REGION: config.region, GOLEM_S3_ALLOWED_USER_IDS: 'user_test' });
+  assert.ok(readS3Config({ GOLEM_S3_FILE_DOWNLOAD_HOSTS: 'extra.example' }).downloadHosts.includes('*.oaiusercontent.com'));
+  for (const settings of [defaults, { ...config, downloadHosts: undefined }]) {
+    const fixture = s3Fixture();
+    const service = createS3ImageService(settings, fixture);
+    for (const [index, host] of ['sdmntprukwest.oaiusercontent.com', 'another-region.oaiusercontent.com', 'files.oaiusercontent.com', 'files.openai.com'].entries()) {
+      const result = await service.upload({ ...upload, requestId: `regional-upload-${index}`, file: { ...file, download_url: `https://${host}/attachment` } }, authInfo);
+      assert.equal(result.verified, true);
+    }
+    const fetched = fixture.downloads.length;
+    for (const download_url of [
+      'https://oaiusercontent.com.example.org/image', 'https://fakeoaiusercontent.com/image',
+      'https://oaiusercontent.com/image', 'https://other.openai.com/image',
+      'http://sdmntprukwest.oaiusercontent.com/image', 'https://sdmntprukwest.oaiusercontent.com:444/image',
+      'https://user:password@sdmntprukwest.oaiusercontent.com/image',
+    ]) {
+      await assert.rejects(service.upload({ ...upload, file: { ...file, download_url } }, authInfo), { code: 'FILE_HOST_NOT_ALLOWED' });
+    }
+    assert.equal(fixture.downloads.length, fetched);
+  }
+  const redirect = s3Fixture({ response: (url) => new URL(url).hostname === 'files.oaiusercontent.com'
+    ? new Response(null, { status: 302, headers: { Location: 'https://sdmntprukwest.oaiusercontent.com/image' } })
+    : new Response(png) });
+  assert.equal((await createS3ImageService(defaults, redirect).upload(upload, authInfo)).verified, true);
+  assert.equal(redirect.downloads.length, 2);
+  const unsafe = s3Fixture({ response: () => new Response(null, { status: 302, headers: { Location: 'https://oaiusercontent.com.example.org/private' } }) });
+  await assert.rejects(createS3ImageService(defaults, unsafe).upload(upload, authInfo), { code: 'FILE_HOST_NOT_ALLOWED' });
+  assert.equal(unsafe.downloads.length, 1);
+  assert.equal(unsafe.calls.length, 0);
+});
+
 test('attachment host restrictions and redirects prevent arbitrary URL fetching', async () => {
   const fixture = s3Fixture();
   for (const download_url of ['http://files.oaiusercontent.com/image', 'https://127.0.0.1/image', 'https://untrusted.example/image', 'https://files.oaiusercontent.com:444/image', 'https://user:password@files.oaiusercontent.com/image']) {

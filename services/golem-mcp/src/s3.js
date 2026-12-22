@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 
 const maxBytes = 10 * 1024 * 1024;
 const maxPixels = 20_000_000;
+const defaultDownloadHosts = ['*.oaiusercontent.com', 'files.openai.com'];
 const splitList = (value = '') => value.split(',').map((part) => part.trim()).filter(Boolean);
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const keySchema = z.string().min(1).max(1024);
@@ -43,7 +44,7 @@ export function readS3Config(env = process.env) {
     bucket: env.S3_BUCKET, region: env.S3_REGION, prefix: env.GOLEM_S3_PREFIX || 'images/',
     accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY, sessionToken: env.S3_SESSION_TOKEN,
     allowedUserIds: splitList(env.GOLEM_S3_ALLOWED_USER_IDS),
-    downloadHosts: ['files.oaiusercontent.com', 'files.openai.com', ...splitList(env.GOLEM_S3_FILE_DOWNLOAD_HOSTS)],
+    downloadHosts: [...defaultDownloadHosts, ...splitList(env.GOLEM_S3_FILE_DOWNLOAD_HOSTS)],
   };
 }
 
@@ -165,11 +166,15 @@ export function createS3ImageService(config = readS3Config(), { client, fetchFn 
   const date = (value) => value ? new Date(value).toISOString() : null;
   async function download(file) {
     let url = new URL(file.download_url);
-    const hosts = new Set(config.downloadHosts || ['files.oaiusercontent.com', 'files.openai.com']);
+    const hosts = new Set(config.downloadHosts || defaultDownloadHosts);
     const signal = AbortSignal.timeout(20_000);
     try {
       for (let hop = 0; hop < 4; hop++) {
-        if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash || !hosts.has(url.hostname)) {
+        // Regional attachment hosts vary. Match only this documented OpenAI
+        // domain at a DNS label boundary; additional configured hosts stay exact.
+        const trustedHost = hosts.has(url.hostname)
+          || (hosts.has('*.oaiusercontent.com') && url.hostname.endsWith('.oaiusercontent.com'));
+        if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash || !trustedHost) {
           throw new S3ImageError('FILE_HOST_NOT_ALLOWED', `Attachment host ${url.hostname} is not approved. Use a ChatGPT attachment; the owner can approve its exact trusted file host on the server if needed.`);
         }
         const response = await fetchFn(url.href, { redirect: 'manual', signal });

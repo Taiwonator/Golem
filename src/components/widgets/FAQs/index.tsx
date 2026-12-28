@@ -10,9 +10,10 @@ import Content from 'src/components/layouts/Content'
 import Button from 'src/components/primitives/Button'
 import SETTINGS from 'src/styles/settings'
 import { TinaMarkdown } from 'tinacms/dist/rich-text'
+import type { Faq } from '../../../../tina/__generated__/types'
 
 interface FAQsProps {
-  faqs?: any[]
+  faqs?: FAQProps[]
 }
 
 const FAQs: React.FC<FAQsProps> = ({ faqs = [] }) => {
@@ -41,26 +42,23 @@ const FAQs: React.FC<FAQsProps> = ({ faqs = [] }) => {
   )
 }
 
-interface FAQProps {
-  question: string
-  answer: any
-}
+type FAQProps = Pick<Faq, 'question' | 'body'>
 
-const FAQ: React.FC<FAQProps> = ({ question, answer }) => {
+const FAQ: React.FC<FAQProps> = ({ question, body }) => {
   const [open, setOpen] = useState(false)
   const Icon = open ? Minus : Plus
 
   return (
     <div className={styles['faq']}>
       <div className={styles['faq__question']}>
-        <button className={styles['faq__toggle']} onClick={() => setOpen(!open)}>
+        <button type="button" className={styles['faq__toggle']} onClick={() => setOpen(!open)} aria-expanded={open}>
           <span className={styles['faq__icon']}><Icon /></span>
           <Text tag="h3" size="header--small" bold>{question}</Text>
         </button>
       </div>
       {open && (
         <div className={styles['faq__answer']}>
-          <TinaMarkdown content={answer} />
+          <TinaMarkdown content={body} />
         </div>
       )}
     </div>

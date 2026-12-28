@@ -67,7 +67,7 @@ const Home: React.FC<HomeProps> = ({ posts, fPost, postCount, faqs, videos }) =>
                 </PageStack>
             </AnimationOnScroll>
 
-            <FAQs faqs={faqs} />
+            <FAQs faqs={faqs} /> 
 
         </Content>
     )

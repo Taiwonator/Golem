@@ -16,7 +16,7 @@ const MissionSnippet: React.FC = () => {
                 <Stack gap="large">
                     <Text tag="h2" size="header--large" className={styles['mission-snippet__title']}>
                         <TextDecorator underline underlineColor='green' underlineCenter>
-                            ✨ Mission 2025 Completed! ✨
+                            ✨ Mission 2026 Completed! ✨
                         </TextDecorator>
                     </Text>
 
@@ -37,7 +37,7 @@ const MissionSnippet: React.FC = () => {
 
                         <div className={styles['mission-snippet__highlight']}>
                             <Text size="standard--medium" bold>
-                                <TextDecorator color={SETTINGS.orange}>✅ September 2025</TextDecorator>
+                                <TextDecorator color={SETTINGS.orange}>✅ September 2026</TextDecorator>
                             </Text>
                             <Text size="standard--small">Successfully completed</Text>
                         </div>

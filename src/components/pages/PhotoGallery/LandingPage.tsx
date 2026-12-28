@@ -14,7 +14,7 @@ const LandingPage: React.FC = props => {
                     underlineCenter
                     underlineColor={'green'}
                 >
-                    Photo Gallery
+                    Photo &amp; Video Gallery
                 </TextDecorator>
             </Header>
             <p>A quick look at the change we are making.</p>

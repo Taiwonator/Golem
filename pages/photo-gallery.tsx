@@ -1,18 +1,17 @@
 import type { NextPage } from 'next'
-import Head from 'next/head'
 import BaseLayout from 'src/components/layouts/BaseLayout'
 import Main from 'src/components/pages/PhotoGallery'
 import { GalleryProps } from 'src/components/pages/PhotoGallery/Gallery'
-import { S3Client, ListObjectsCommand } from "@aws-sdk/client-s3";
+import { S3Client, ListObjectsV2Command } from "@aws-sdk/client-s3";
 
 const PhotoGallery: NextPage<GalleryProps> = (props) => {
 
   return (
     <BaseLayout
-      pageTitle='Golem | Photo Gallery'
+      pageTitle='Golem | Photo & Video Gallery'
       metaData={{
         description: 'A quick look at the change we are making.',
-        keywords: 'Photos, Golem, Pictures, Gallery, Volunteers, Missionary, Ministry'
+        keywords: 'Videos, Photos, Golem, Pictures, Gallery, Volunteers, Missionary, Ministry'
       }}
     >
       <Main {...props} />
@@ -30,24 +29,22 @@ export async function getStaticProps() {
     forcePathStyle: true,
   });
 
-  var awsParams = {
-    Bucket: 'golem-uploads-bucket',
-  }
+  const files: { Key?: string; LastModified?: Date }[] = []
+  let continuationToken: string | undefined
+  do {
+    const response = await client.send(new ListObjectsV2Command({
+      Bucket: 'golem-uploads-bucket',
+      ContinuationToken: continuationToken,
+    }))
+    files.push(...(response.Contents || []))
+    continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined
+  } while (continuationToken)
 
-  const command = new ListObjectsCommand(awsParams);
-  console.log('command: ', command)
-
-  const response = await client.send(command);
-  const sortedFileContents = response.Contents.sort((a, b) => {
-    const aDate = new Date(a.LastModified)
-    const bDate = new Date(b.LastModified)
-    return bDate.getTime() - aDate.getTime()
-  })
-  const allFilenames = sortedFileContents.map(c => c.Key)
-  const galleryFilenames = allFilenames.filter(f => f.split('/').filter(x => x != '').length > 1 && f.includes('gallery'))
-  const modifiedGalleryFilenames = galleryFilenames.map(f => f.split(' ').join('+'))
   const bucketUrl = `https://golem-uploads-bucket.s3.${process.env.S3_REGION}.amazonaws.com`
-  const imageUrls = modifiedGalleryFilenames.map(f => `${bucketUrl}/${f}`)
+  const imageUrls = files
+    .filter(file => file.Key && /^(gallery|videos)\/.+\.(jpe?g|png|gif|webp|avif|mp4|webm|ogg|mov|m4v)$/i.test(file.Key))
+    .sort((a, b) => (b.LastModified?.getTime() || 0) - (a.LastModified?.getTime() || 0))
+    .map(file => `${bucketUrl}/${file.Key.split('/').map(encodeURIComponent).join('/')}`)
 
   return {
     props: {

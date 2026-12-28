@@ -1,11 +1,12 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useResponsiveWidth } from 'src/hooks/useResponsiveWidth'
 import styles from './Gallery.module.scss'
-import Image from 'next/image'
 import { useScroll } from 'src/hooks/useScroll'
 import { IContainer } from 'src/types/react-types'
-import { imageConfigDefault } from 'next/dist/shared/lib/image-config'
 import getRandomNumber from 'src/lib/get-random-number'
+
+const isVideo = (url: string) => /\.(mp4|webm|ogg|mov|m4v)(?:[?#]|$)/i.test(url)
 
 export interface GalleryProps {
     imageUrls: string[]
@@ -113,21 +114,40 @@ const GalleryItem: React.FC<IGalleryItem> = ({ src, alt, width, height, onClick,
 
     return (
         <button 
+            type="button"
             className={styles['gallery__item']}
             onClick={onClick}
+            aria-label={`Open gallery ${isVideo(src) ? 'video' : 'photo'}`}
+            aria-haspopup="dialog"
         >
-            <img 
-                src={src}
-                alt={alt}
-                width={width}
-                height={height}
-                loading="lazy"
-                style={{
-                    objectFit: 'cover',
-                    width: '100%',
-                    height: '100%'
-                }}
-            />
+            {isVideo(src) ? (
+                <>
+                    <video
+                        src={src}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        width={width}
+                        height={height}
+                        aria-hidden="true"
+                        tabIndex={-1}
+                    />
+                    <span className={styles['gallery__play']} aria-hidden="true">▶</span>
+                </>
+            ) : (
+                <img
+                    src={src}
+                    alt={alt}
+                    width={width}
+                    height={height}
+                    loading="lazy"
+                    style={{
+                        objectFit: 'cover',
+                        width: '100%',
+                        height: '100%'
+                    }}
+                />
+            )}
         </button>
     )
 }
@@ -153,25 +173,54 @@ interface IModal {
     onClick: () => void
 }
 
-const Modal: React.FC<IModal> = ({ src, alt, blurDataURL, onClick }) => {
+const Modal: React.FC<IModal> = ({ src, alt, onClick }) => {
+    const closeRef = useRef<HTMLButtonElement>(null)
 
-    const Component = (
-        <li className={styles['gallery__modal']} onClick={onClick}>
-            <div className={styles['gallery__modal__inner']}>
-                <img 
-                    src={src}
-                    alt={alt}
-                    style={{
-                        objectFit: 'contain',
-                        width: '100%',
-                        height: '100%'
-                    }}
-                />
+    useEffect(() => {
+        if (!src) return
+        const previousOverflow = document.body.style.overflow
+        const previousFocus = document.activeElement as HTMLElement | null
+        document.body.style.overflow = 'hidden'
+        closeRef.current?.focus()
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') onClick()
+        }
+        document.addEventListener('keydown', handleEscape)
+        return () => {
+            document.body.style.overflow = previousOverflow
+            document.removeEventListener('keydown', handleEscape)
+            previousFocus?.focus()
+        }
+    }, [src, onClick])
+
+    if (!src) return null
+
+    return createPortal(
+        <div className={styles['gallery__modal']} onClick={onClick}>
+            <div
+                className={styles['gallery__modal__inner']}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Gallery media viewer"
+            >
+                <button ref={closeRef} type="button" className={styles['gallery__close']} onClick={onClick} aria-label="Close gallery viewer">×</button>
+                {isVideo(src) ? (
+                    <video
+                        key={src}
+                        src={src}
+                        controls
+                        autoPlay
+                        playsInline
+                        aria-label="Gallery video"
+                        onClick={(event) => event.stopPropagation()}
+                    />
+                ) : (
+                    <img src={src} alt={alt} />
+                )}
             </div>
-        </li>
+        </div>,
+        document.body
     )
-    if(src) return Component
-    return null
 }
 
 export default Gallery
